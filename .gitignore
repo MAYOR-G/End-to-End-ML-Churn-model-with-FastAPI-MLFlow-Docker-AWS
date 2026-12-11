@@ -1,0 +1,31 @@
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+
+# Generated files
+.DS_Store
+
+# Model files
+models/*.joblib
+models/*.pkl
+
+# Raw and processed datasets
+data/raw/*.csv
+data/processed/*.csv
+
+# Python test cache
+.pytest_cache/

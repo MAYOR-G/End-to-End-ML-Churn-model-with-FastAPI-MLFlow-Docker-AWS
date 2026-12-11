@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer churn prediction</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f6f7f4;
+      --surface: #ffffff;
+      --ink: #1c2a23;
+      --muted: #52655a;
+      --line: #d9e1d9;
+      --control: #a6b5ab;
+      --accent: #1b5d46;
+      --accent-hover: #134734;
+      --panel: #eaf1eb;
+      --danger: #9c3328;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background: #ccded1;
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      width: min(100% - 48px, 1120px);
+      margin: 0 auto;
+      padding: 64px 0;
+    }
+
+    h1, h2, p {
+      margin: 0;
+    }
+
+    h1, h2 {
+      text-wrap: balance;
+    }
+
+    p {
+      text-wrap: pretty;
+    }
+
+    .page-header {
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 3rem;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-weight: 650;
+    }
+
+    .page-header p {
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .details,
+    .prediction {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .details {
+      background: var(--surface);
+    }
+
+    .form-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-bottom: 24px;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      line-height: 1.4;
+      font-weight: 650;
+    }
+
+    fieldset {
+      min-inline-size: 0;
+      border: 0;
+      padding: 0;
+      margin: 0;
+    }
+
+    fieldset + fieldset {
+      margin-top: 24px;
+    }
+
+    legend {
+      display: block;
+      width: 100%;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--line);
+      margin-bottom: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+    }
+
+    label {
+      font-size: 0.875rem;
+      font-weight: 550;
+    }
+
+    input,
+    select,
+    button {
+      min-height: 44px;
+      border: 1px solid var(--control);
+      border-radius: 8px;
+      font: inherit;
+      color: inherit;
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: 8px 12px;
+      background: var(--surface);
+      font-size: 1rem;
+      font-weight: 400;
+    }
+
+    select:invalid {
+      color: var(--muted);
+    }
+
+    option {
+      color: var(--ink);
+    }
+
+    input:disabled,
+    select:disabled {
+      background: var(--background);
+      color: var(--muted);
+      opacity: 1;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    button {
+      cursor: pointer;
+      padding: 8px 12px;
+      font-weight: 600;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.7;
+    }
+
+    .secondary {
+      background: var(--surface);
+      color: var(--accent);
+      font-size: 0.875rem;
+    }
+
+    .secondary:hover:not(:disabled) {
+      background: var(--panel);
+    }
+
+    .prediction {
+      position: sticky;
+      top: 24px;
+      background: var(--panel);
+    }
+
+    .feedback {
+      min-height: 64px;
+      margin: 12px 0 16px;
+      color: var(--muted);
+    }
+
+    .error {
+      color: var(--danger);
+    }
+
+    .probability {
+      color: var(--ink);
+      font-size: 2.25rem;
+      line-height: 1.12;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.035em;
+    }
+
+    .probability-label {
+      font-size: 0.875rem;
+    }
+
+    meter {
+      display: block;
+      width: 100%;
+      height: 12px;
+      margin: 12px 0;
+      accent-color: var(--accent);
+    }
+
+    meter::-webkit-meter-bar {
+      background: #d5e2d8;
+    }
+
+    meter::-webkit-meter-optimum-value {
+      background: var(--accent);
+    }
+
+    meter::-moz-meter-bar {
+      background: var(--accent);
+    }
+
+    meter.likely::-webkit-meter-optimum-value {
+      background: var(--danger);
+    }
+
+    meter.likely::-moz-meter-bar {
+      background: var(--danger);
+    }
+
+    .outcome {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .primary {
+      width: 100%;
+      border-color: var(--accent);
+      background: var(--accent);
+      color: white;
+    }
+
+    .primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    @media (max-width: 52rem) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .prediction {
+        position: static;
+      }
+    }
+
+    @media (max-width: 34rem) {
+      main {
+        width: calc(100% - 32px);
+        padding: 32px 0;
+      }
+
+      h1 {
+        font-size: 2.25rem;
+        line-height: 1.12;
+      }
+
+      .details,
+      .prediction {
+        padding: 16px;
+      }
+
+      .fields {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Customer churn prediction</h1>
+      <p>Enter a telecom customer’s account details to estimate their likelihood of cancelling.</p>
+    </header>
+
+    <form id="churn-form" method="post" action="/predict" class="workspace">
+      <div class="details">
+        <div class="form-header">
+          <h2>Customer details</h2>
+          <button id="load-example" class="secondary" type="button">Load example</button>
+        </div>
+
+        <fieldset>
+          <legend>Account and billing</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="tenure">Tenure (months)</label>
+              <input id="tenure" name="tenure" type="number" min="0" max="100" step="1" required>
+            </div>
+            <div class="field">
+              <label for="Contract">Contract</label>
+              <select id="Contract" name="Contract" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Month-to-month</option>
+                <option>One year</option>
+                <option>Two year</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="MonthlyCharges">Monthly charges ($)</label>
+              <input id="MonthlyCharges" name="MonthlyCharges" type="number" min="0" step="0.01" required>
+            </div>
+            <div class="field">
+              <label for="TotalCharges">Total charges ($)</label>
+              <input id="TotalCharges" name="TotalCharges" type="number" min="0" step="0.01" required>
+            </div>
+            <div class="field">
+              <label for="PaymentMethod">Payment method</label>
+              <select id="PaymentMethod" name="PaymentMethod" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Electronic check</option>
+                <option>Mailed check</option>
+                <option>Bank transfer (automatic)</option>
+                <option>Credit card (automatic)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="PaperlessBilling">Paperless billing</label>
+              <select id="PaperlessBilling" name="PaperlessBilling" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Phone and internet</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="PhoneService">Phone service</label>
+              <select id="PhoneService" name="PhoneService" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="MultipleLines">Multiple lines</label>
+              <select id="MultipleLines" name="MultipleLines" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No phone service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="InternetService">Internet service</label>
+              <select id="InternetService" name="InternetService" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>DSL</option>
+                <option>Fiber optic</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="OnlineSecurity">Online security</label>
+              <select id="OnlineSecurity" name="OnlineSecurity" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="OnlineBackup">Online backup</label>
+              <select id="OnlineBackup" name="OnlineBackup" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="DeviceProtection">Device protection</label>
+              <select id="DeviceProtection" name="DeviceProtection" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="TechSupport">Tech support</label>
+              <select id="TechSupport" name="TechSupport" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="StreamingTV">Streaming TV</label>
+              <select id="StreamingTV" name="StreamingTV" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="StreamingMovies">Streaming movies</label>
+              <select id="StreamingMovies" name="StreamingMovies" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option hidden disabled>No internet service</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Customer profile</legend>
+          <div class="fields">
+            <div class="field">
+              <label for="gender">Gender</label>
+              <select id="gender" name="gender" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Female</option>
+                <option>Male</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="SeniorCitizen">Senior citizen</label>
+              <select id="SeniorCitizen" name="SeniorCitizen" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="Partner">Has a partner</label>
+              <select id="Partner" name="Partner" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="Dependents">Has dependents</label>
+              <select id="Dependents" name="Dependents" required>
+                <option value="" disabled selected>Choose an option</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <aside class="prediction" aria-labelledby="prediction-heading">
+        <h2 id="prediction-heading">Prediction</h2>
+        <div class="feedback" aria-live="polite" aria-atomic="true">
+          <p id="status">The model’s result will appear here after you run a prediction.</p>
+          <div id="result" hidden>
+            <p id="probability" class="probability"></p>
+            <p class="probability-label">Estimated churn probability</p>
+            <meter id="probability-meter" aria-label="Estimated churn probability" min="0" max="100" value="0"></meter>
+            <p id="outcome" class="outcome"></p>
+          </div>
+        </div>
+        <button id="predict" class="primary" type="submit">Predict churn</button>
+      </aside>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector("#churn-form");
+    const isLocalPreview =
+      window.location.port === "5500" &&
+      ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    const predictionUrl = isLocalPreview ? "http://127.0.0.1:8000/predict" : form.action;
+    const fields = form.elements;
+    const fieldsets = form.querySelectorAll("fieldset");
+    const exampleButton = document.querySelector("#load-example");
+    const predictButton = document.querySelector("#predict");
+    const statusMessage = document.querySelector("#status");
+    const result = document.querySelector("#result");
+    const probability = document.querySelector("#probability");
+    const meter = document.querySelector("#probability-meter");
+    const outcome = document.querySelector("#outcome");
+
+    const initialMessage = statusMessage.textContent;
+    const internetAddOns = [
+      "OnlineSecurity", "OnlineBackup", "DeviceProtection",
+      "TechSupport", "StreamingTV", "StreamingMovies",
+    ];
+    const example = {
+      gender: "Female",
+      SeniorCitizen: "No",
+      Partner: "Yes",
+      Dependents: "No",
+      tenure: "1",
+      PhoneService: "No",
+      MultipleLines: "No",
+      InternetService: "DSL",
+      OnlineSecurity: "No",
+      OnlineBackup: "Yes",
+      DeviceProtection: "No",
+      TechSupport: "No",
+      StreamingTV: "No",
+      StreamingMovies: "No",
+      Contract: "Month-to-month",
+      PaperlessBilling: "Yes",
+      PaymentMethod: "Electronic check",
+      MonthlyCharges: "29.85",
+      TotalCharges: "29.85",
+    };
+
+    function showStatus(message, isError = false) {
+      result.hidden = true;
+      statusMessage.textContent = message;
+      statusMessage.classList.toggle("error", isError);
+      statusMessage.hidden = false;
+    }
+
+    function updateAvailability(select, isUnavailable, unavailableValue) {
+      if (isUnavailable && !select.disabled) {
+        select.dataset.previousValue = select.value;
+        select.value = unavailableValue;
+      } else if (!isUnavailable && select.disabled) {
+        select.value = select.dataset.previousValue || "";
+      }
+      select.disabled = isUnavailable;
+    }
+
+    function syncServices() {
+      updateAvailability(fields.MultipleLines, fields.PhoneService.value === "No", "No phone service");
+      for (const name of internetAddOns) {
+        updateAvailability(fields[name], fields.InternetService.value === "No", "No internet service");
+      }
+    }
+
+    function setPending(pending) {
+      for (const fieldset of fieldsets) fieldset.disabled = pending;
+      exampleButton.disabled = pending;
+      predictButton.disabled = pending;
+    }
+
+    form.addEventListener("input", () => {
+      syncServices();
+      showStatus(initialMessage);
+    });
+
+    exampleButton.addEventListener("click", () => {
+      for (const [name, value] of Object.entries(example)) {
+        fields[name].disabled = false;
+        fields[name].value = value;
+      }
+      syncServices();
+      showStatus(initialMessage);
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (predictButton.disabled) return;
+
+      const payload = Object.fromEntries(new FormData(form));
+      payload.MultipleLines = fields.MultipleLines.value;
+      for (const name of internetAddOns) payload[name] = fields[name].value;
+      payload.SeniorCitizen = payload.SeniorCitizen === "Yes" ? 1 : 0;
+      for (const name of ["tenure", "MonthlyCharges", "TotalCharges"]) {
+        payload[name] = fields[name].valueAsNumber;
+      }
+
+      setPending(true);
+      showStatus("Estimating churn probability…");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+
+      try {
+        const response = await fetch(predictionUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          let message = `The prediction service returned HTTP ${response.status}. Try again.`;
+          if (response.status === 422) {
+            message = "The API rejected the customer details. Check the fields and try again.";
+          } else if (response.status === 404 || response.status === 405) {
+            message = "The prediction endpoint is unavailable. Open http://127.0.0.1:8000/app.";
+          }
+          showStatus(message, true);
+          return;
+        }
+
+        const data = await response.json();
+        if (
+          !data ||
+          !["Yes", "No"].includes(data.prediction) ||
+          !Number.isFinite(data.churn_probability) ||
+          data.churn_probability < 0 ||
+          data.churn_probability > 100 ||
+          typeof data.result !== "string"
+        ) {
+          showStatus("The API returned an unexpected response. Try again.", true);
+          return;
+        }
+
+        probability.textContent = data.churn_probability.toFixed(2) + "%";
+        meter.value = data.churn_probability;
+        meter.classList.toggle("likely", data.prediction === "Yes");
+        outcome.textContent = data.result;
+        statusMessage.hidden = true;
+        result.hidden = false;
+      } catch (error) {
+        showStatus(
+          controller.signal.aborted
+            ? "The request timed out. Try running the prediction again."
+            : error instanceof SyntaxError
+              ? "The API returned an unexpected response. Try again."
+              : "Could not reach the prediction service. Check that FastAPI is running and try again.",
+          true,
+        );
+      } finally {
+        clearTimeout(timeout);
+        setPending(false);
+      }
+    });
+
+    syncServices();
+  </script>
+</body>
+</html>
